@@ -18,7 +18,7 @@ Dipilih sekali saat start lewat `LLM_PROVIDER`:
 | `groq` (default) | `OpenAiCompatibleClient` | `GROQ__BASE_URL` + `/chat/completions` | Retry 2x untuk error koneksi/timeout/408/409/429/5xx |
 | `openrouter` | `OpenAiCompatibleClient` | `OPENROUTER__BASE_URL` + `/chat/completions` | Sama dengan Groq |
 | `gemini` | `GeminiAgentSseClient` (`GEMINI__USE_SSE=true`) atau `GeminiAgentClient` | Agent ADK: `POST /run_sse` atau `POST /run` | Butuh `GEMINI__BASE_URL`; aplikasi gagal start jika kosong |
-| `stub` | `StubLlmClient` | — | Offline, tidak ada request keluar. Default profil `local` |
+| `stub` | `StubLlmClient` | — | Offline, tidak ada request keluar. Default profil `local`. Jawaban tetap: `content` = `[stub] <pesan>`, HTML contoh dengan `{{ nama }}`/`{{ segmen }}`, kartu contoh, dan `query` Oracle `SELECT … FROM data_points … FETCH FIRST 10 ROWS ONLY` yang bisa dijalankan SQL preview lokal |
 
 Konfigurasi lengkap: [Konfigurasi](../configuration.md#llm).
 

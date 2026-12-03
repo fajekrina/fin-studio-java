@@ -13,6 +13,10 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public class StubLlmClient implements LlmClient {
 
+    static final String STUB_QUERY =
+            "SELECT data_point_code, name, category FROM data_points ORDER BY data_point_code FETCH FIRST 10 ROWS ONLY";
+
+
     private final JsonMapper json;
 
     public StubLlmClient(JsonMapper json) {
@@ -32,7 +36,7 @@ public class StubLlmClient implements LlmClient {
         result.put("content", "[stub] " + prompt);
         result.put("html", "<!DOCTYPE html><html><body><div class=\"stub\">{{ nama }} - {{ segmen }}</div></body></html>");
         result.putObject("card").put("title", "Stub card").put("description", prompt);
-        result.put("query", "SELECT nama, segmen FROM customers LIMIT 10");
+        result.put("query", STUB_QUERY);
         return json.writeValueAsString(result);
     }
 }
