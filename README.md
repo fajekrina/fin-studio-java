@@ -3,7 +3,7 @@
 Backend **Web Builder Platform** fin-studio: Java 21 + Spring Boot 4.1, database Oracle. Implementasi Java dari API fin-studio Python (FastAPI) dengan kontrak HTTP yang sama: path, body JSON (snake_case), format SSE, dan format error.
 
 Pengguna membuat **widget** (HTML + kartu JSON + aturan SQL) lewat chat dengan LLM. Data yang tersedia disebut di chat dengan `@kode` data point. Hasilnya disimpan sebagai versi widget dan bisa di-preview dengan data nasabah dummy.
- 
+
 ## Fitur
 
 | Area | Endpoint | Keterangan |
