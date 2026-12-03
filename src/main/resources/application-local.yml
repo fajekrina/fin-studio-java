@@ -1,0 +1,42 @@
+# Profil local: DB Oracle lokal, tanpa Docker (docs/database.md).
+# Sekali saja: buat user DB dengan tools/oracle/create-users.sql, lalu isi DB_PASSWORD dst. di .env.
+# Jalankan: .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+spring:
+  config:
+    # Secret lokal (GROQ__API_KEY, dst.) dari file .env yang di-ignore git.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:oracle:thin:@//localhost:1521/freepdb1}
+    username: ${DB_USERNAME:finstudio}
+    password: ${DB_PASSWORD:}
+  flyway:
+    # Skema Oracle + seed mock user.
+    locations: classpath:db/migration/{vendor},classpath:db/seed-local
+    baseline-on-migrate: false
+
+management:
+  server:
+    # 8091 agar tidak bentrok dengan layanan lain yang sering memakai 8081.
+    port: ${MANAGEMENT_PORT:8091}
+  tracing:
+    sampling:
+      probability: 0.0
+
+logging:
+  level:
+    id.co.bni.finstudio: DEBUG
+
+fin-studio:
+  environment: local
+  # Default: LLM offline (tidak mengirim data ke LLM eksternal). Set LLM_PROVIDER=groq|gemini|openrouter
+  # secara eksplisit hanya bila penggunaan provider itu sudah disetujui.
+  llm-provider: ${LLM_PROVIDER:stub}
+  # Database lokal Oracle: minta SQL dialek Oracle dari LLM (hanya groq/openrouter).
+  llm-sql-dialect: ${LLM_SQL_DIALECT:oracle}
+  cors:
+    origins: ${CORS_ORIGINS:*}
+  sql-preview:
+    # User read-only FINSTUDIO_RO (lihat tools/oracle/grant-readonly.sql).
+    url: ${SQL_PREVIEW_DB_URL:jdbc:oracle:thin:@//localhost:1521/freepdb1}
+    username: ${SQL_PREVIEW_DB_USERNAME:finstudio_ro}
+    schema: ${SQL_PREVIEW_DB_SCHEMA:FINSTUDIO}

@@ -1,0 +1,40 @@
+# Opsional: menjalankan Oracle + aplikasi dengan Docker.
+# Tanpa Docker: pakai Oracle terpasang lokal, lalu .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart   # samakan versi mayor dengan database produksi
+    environment:
+      ORACLE_PASSWORD: oracle_local        # hanya untuk container lokal sekali pakai
+      APP_USER: finstudio                  # dibuat di FREEPDB1
+      APP_USER_PASSWORD: finstudio_local
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      DB_USERNAME: finstudio
+      DB_PASSWORD: finstudio_local
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+    ports:
+      - "8000:8000"
+      - "8081:8081"
+    depends_on:
+      oracle:
+        condition: service_healthy
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP

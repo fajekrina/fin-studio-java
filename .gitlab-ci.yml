@@ -1,0 +1,151 @@
+# Pipeline GitLab CI.
+# Image publik di bawah (eclipse-temurin, postgres, kaniko, curl) sebaiknya diganti mirror registry internal.
+stages:
+  - build
+  - test
+  - package
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+default:
+  image: eclipse-temurin:21-jdk
+
+variables:
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  POSTGRES_IMAGE: "postgres:16"   # database kedua yang masih didukung
+  # Oracle Free 23ai/26ai (docs/database.md). Bisa diganti dengan mirror registry sendiri.
+  ORACLE_IMAGE: "gvenzl/oracle-free:23-slim-faststart"
+
+cache:
+  key:
+    files:
+      - gradle/libs.versions.toml
+      - gradle/wrapper/gradle-wrapper.properties
+  paths:
+    - .gradle/caches
+    - .gradle/wrapper
+
+.oracle-service: &oracle-service
+  services:
+    - name: $ORACLE_IMAGE
+      alias: oracle
+  variables:
+    ORACLE_PASSWORD: oracle_ci          # DB sekali pakai milik job CI, bukan kredensial nyata
+    APP_USER: finstudio_test            # dibuat image gvenzl di FREEPDB1
+    APP_USER_PASSWORD: finstudio_ci
+    TEST_DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+    TEST_DB_USERNAME: finstudio_test
+    TEST_DB_PASSWORD: finstudio_ci
+    # Oracle butuh waktu start; Hikari menunggu alih-alih gagal langsung.
+    SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT: "180000"
+
+.postgres-service: &postgres-service
+  services:
+    - name: $POSTGRES_IMAGE
+      alias: postgres
+  variables:
+    POSTGRES_DB: finstudio
+    POSTGRES_USER: finstudio
+    POSTGRES_PASSWORD: finstudio_ci   # DB sekali pakai milik job CI, bukan kredensial nyata
+    DB_URL: jdbc:postgresql://postgres:5432/finstudio
+    DB_USERNAME: finstudio
+    DB_PASSWORD: finstudio_ci
+
+compile:
+  stage: build
+  script:
+    - chmod +x gradlew
+    - ./gradlew assemble
+
+unit:
+  stage: test
+  <<: *oracle-service
+  script:
+    - chmod +x gradlew
+    # test (Oracle + WireMock) + gate coverage >= 80% untuk paket application & common
+    - ./gradlew check
+  artifacts:
+    when: always
+    reports:
+      junit: build/test-results/test/*.xml
+    paths:
+      - build/reports/
+
+postgres-it:
+  stage: test
+  <<: *postgres-service
+  script:
+    - chmod +x gradlew
+    - ./gradlew postgresTest
+  artifacts:
+    when: always
+    reports:
+      junit: build/test-results/postgresTest/*.xml
+
+# postgres-it: entity tetap valid terhadap skema PostgreSQL.
+
+# Skema hasil migrasi Alembic (repo fin-studio Python) == db/migration/postgresql/V1__baseline.sql.
+# Butuh checkout repo Python dari mirror INTERNAL (PYTHON_REPO_URL di CI/CD variables), uv, dan klien psql/pg_dump.
+schema-equivalence:
+  stage: test
+  image: $PYTHON_CI_IMAGE   # image internal berisi python 3.13 + uv + postgresql-client
+  <<: *postgres-service
+  variables:
+    POSTGRES_DB: finstudio
+    POSTGRES_USER: finstudio
+    POSTGRES_PASSWORD: finstudio_ci
+    PGHOST: postgres
+    PGUSER: finstudio
+    PGPASSWORD: finstudio_ci
+  script:
+    - git clone --depth 1 "$PYTHON_REPO_URL" ../fin-studio
+    - (cd ../fin-studio && uv sync --all-groups --frozen)
+    - bash tools/schema/compare-schema.sh
+  rules:
+    - if: $PYTHON_REPO_URL
+
+image:
+  stage: package
+  image:
+    name: gcr.io/kaniko-project/executor:debug   # ganti dengan builder yang disediakan runner internal
+    entrypoint: [""]
+  script:
+    - mkdir -p /kaniko/.docker
+    - >-
+      echo "{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(printf "%s:%s" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"}}}"
+      > /kaniko/.docker/config.json
+    - >-
+      /kaniko/executor
+      --context "$CI_PROJECT_DIR"
+      --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+      --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Smoke test image: container dari image harus menjawab GET /ping.
+image-smoke:
+  stage: package
+  needs: ["image"]
+  image: curlimages/curl:latest
+  variables:
+    FF_NETWORK_PER_BUILD: "true"
+    # Image aplikasi diuji terhadap Oracle.
+    ORACLE_PASSWORD: oracle_ci
+    APP_USER: finstudio
+    APP_USER_PASSWORD: finstudio_ci
+    DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+    DB_USERNAME: finstudio
+    DB_PASSWORD: finstudio_ci
+    SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT: "180000"
+  services:
+    - name: $ORACLE_IMAGE
+      alias: oracle
+    - name: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+      alias: app
+  script:
+    - for i in $(seq 1 120); do curl -fsS http://app:8000/ping && exit 0; sleep 2; done; exit 1
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

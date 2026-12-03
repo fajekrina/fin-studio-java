@@ -1,0 +1,133 @@
+# Konfigurasi dasar (staging/production/CI). Nama env var mengikuti fin-studio Python.
+spring:
+  application:
+    name: ${APP_NAME:bootstrap}
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # Pengganti SQLALCHEMY_CONFIG__default__engine_url di Python.
+    # Oracle: jdbc:oracle:thin:@//<host>:1521/<service>. PostgreSQL: jdbc:postgresql://<host>:5432/finstudio
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 30      # setara pool_size 20 + max_overflow 10
+      max-lifetime: 3600000      # setara pool_recycle 3600
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # Folder per vendor: db/migration/oracle atau db/migration/postgresql (docs/database.md).
+    locations: classpath:db/migration/{vendor}
+    # PostgreSQL berdata dari Python: tidak menjalankan ulang V1. Schema Oracle baru masih kosong, jadi V1 dijalankan.
+    baseline-on-migrate: true
+    baseline-version: 1
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+  mvc:
+    async:
+      request-timeout: 960s      # >= GEMINI__API_TIMEOUT + 60 s
+
+server:
+  port: ${PORT:8000}
+  shutdown: graceful
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    # Tanpa text/event-stream (SSE tidak boleh dikompresi/buffer).
+    mime-types: application/json,text/html,text/plain,text/css,text/javascript,application/javascript
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLING:1.0}
+  # OpenTelemetry: Boot 4.1 memetakan env var SDK standar (OTEL_EXPORTER_OTLP_ENDPOINT,
+  # OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, ..._LOGS_ENDPOINT) ke properti exporter
+  # (management.opentelemetry.map-environment-variables=true). Tanpa env var itu, trace/log tidak diekspor.
+  opentelemetry:
+    resource-attributes:
+      service.name: ${APP_NAME:bootstrap}
+      deployment.environment: ${ENVIRONMENT:local}
+  otlp:
+    metrics:
+      export:
+        # Default Micrometer: aktif ke localhost:4318. Dimatikan kecuali diminta eksplisit.
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+
+logging:
+  level:
+    id.co.bni.finstudio: ${LOG_LEVEL:INFO}
+
+fin-studio:
+  app-name: ${APP_NAME:bootstrap}
+  environment: ${ENVIRONMENT:local}        # local | test | staging | production
+  debug: ${DEBUG:false}
+  api-key: ${API_KEY:}
+  llm-provider: ${LLM_PROVIDER:groq}       # groq | gemini | openrouter
+  # Dialek SQL yang diminta dari LLM (groq/openrouter): postgresql = prompt asli; oracle = + prompts/sql-dialect-oracle.txt.
+  llm-sql-dialect: ${LLM_SQL_DIALECT:postgresql}
+  mock-user-id: 01ARZ3NDEKTSV4RRFFQ69G5FAV
+  cors:
+    origins: ${CORS_ORIGINS:}
+    methods: ${CORS_METHODS:*}
+    headers: ${CORS_HEADERS:*}
+  groq:
+    api-key: ${GROQ__API_KEY:}
+    model: ${GROQ__MODEL:moonshotai/kimi-k2-instruct-0905}
+    max-tokens-html: ${GROQ__MAX_TOKENS_HTML:4096}
+    max-tokens-conversation: ${GROQ__MAX_TOKENS_CONVERSATION:1024}
+    temperature: ${GROQ__TEMPERATURE:0.7}
+    base-url: ${GROQ__BASE_URL:https://api.groq.com/openai/v1}
+    timeout: ${GROQ__TIMEOUT:60s}
+  openrouter:
+    api-key: ${OPENROUTER__API_KEY:}
+    model: ${OPENROUTER__MODEL:moonshotai/kimi-k2-0905}
+    base-url: ${OPENROUTER__BASE_URL:https://openrouter.ai/api/v1}
+    timeout: ${OPENROUTER__TIMEOUT:600s}
+  gemini:
+    # Tanpa default URL; aplikasi gagal start jika provider=gemini dan ini kosong.
+    base-url: ${GEMINI__BASE_URL:}
+    app-name: ${GEMINI__APP_NAME:analytic_agent}
+    user-id: ${GEMINI__USER_ID:apri}
+    session-timeout: ${GEMINI__SESSION_TIMEOUT:30}s
+    api-timeout: ${GEMINI__API_TIMEOUT:900}s
+    use-sse: ${GEMINI__USE_SSE:true}
+  sql-preview:
+    enabled: ${SQL_PREVIEW_ENABLED:true}
+    # User DB read-only khusus. Kosong = datasource utama + transaksi read-only (dengan peringatan).
+    url: ${SQL_PREVIEW_DB_URL:}
+    username: ${SQL_PREVIEW_DB_USERNAME:}
+    password: ${SQL_PREVIEW_DB_PASSWORD:}
+    # Schema pemilik tabel untuk user read-only (Oracle: FINSTUDIO). Kosong = schema default user tersebut.
+    schema: ${SQL_PREVIEW_DB_SCHEMA:}
+    query-timeout: ${SQL_PREVIEW_QUERY_TIMEOUT:5s}
+    max-rows: ${SQL_PREVIEW_MAX_ROWS:1000}
+  # Zona waktu sesi DB produksi.
+  db-time-zone: ${DB_TIME_ZONE:UTC}
+
+---
+# Log JSON terstruktur di environment server.
+spring:
+  config:
+    activate:
+      on-profile: staging | production
+logging:
+  structured:
+    format:
+      console: ecs

@@ -1,0 +1,41 @@
+# Versi library. Yang tidak punya versi dikelola BOM Spring Boot.
+# Repository: Maven Central (bisa diganti mirror sendiri di build.gradle.kts).
+[versions]
+spring-boot = "4.1.3"
+spring-dependency-management = "1.1.7"
+ulid-creator = "5.2.3"
+jinjava = "2.7.4"
+wiremock = "3.13.1"
+archunit = "1.4.1"
+
+[libraries]
+# --- main ---
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-opentelemetry = { module = "org.springframework.boot:spring-boot-starter-opentelemetry" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+flyway-database-oracle = { module = "org.flywaydb:flyway-database-oracle" }
+postgresql = { module = "org.postgresql:postgresql" }
+ojdbc11 = { module = "com.oracle.database.jdbc:ojdbc11" }
+spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
+ulid-creator = { module = "com.github.f4b6a3:ulid-creator", version.ref = "ulid-creator" }
+jinjava = { module = "com.hubspot.jinjava:jinjava", version.ref = "jinjava" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+
+# --- test ---
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
+spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }

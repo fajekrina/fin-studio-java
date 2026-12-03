@@ -1,0 +1,9 @@
+
+
+SQL DIALECT (for "query"): Oracle Database 23ai.
+1. Use FETCH FIRST n ROWS ONLY instead of LIMIT n (OFFSET m ROWS FETCH NEXT n ROWS ONLY for paging)
+2. Use UPPER(column) LIKE UPPER('%value%') instead of ILIKE
+3. Use CAST(value AS type) instead of value::type
+4. Use SYSDATE or SYSTIMESTAMP instead of now(), and INTERVAL '30' DAY instead of INTERVAL '30 days'
+5. Use TRUNC(date, 'MM') instead of date_trunc, and LISTAGG instead of string_agg
+6. Write a single SELECT statement and do not end it with a semicolon
